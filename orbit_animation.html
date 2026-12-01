@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WASP-167 b orbit animation</title>
+<meta name="description" content="Interactive explainer: are the transits of the hot Jupiter WASP-167 b getting longer because its orbit is slowly twisting? Candidate result from NASA TESS data.">
+<style>
+:root{
+  --bg:#0a0f1c; --panel:#111a2c; --panel2:#0d1424; --line:#26355a;
+  --text:#e8edf7; --muted:#aeb9d1; --accent:#8fb8ff; --warn:#ffd27a; --focus:#ffd27a;
+  --btn:#1a2642; --btnh:#22325a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:hidden}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+header{padding:8px 0 4px}
+header h1{font-size:clamp(1.45rem,4.2vw,2.2rem);line-height:1.2;margin:.15em 0 .3em}
+.summary{max-width:62em;margin:.2em 0 .6em;color:var(--text)}
+.tag{display:inline-block;border:1px solid var(--warn);color:var(--warn);border-radius:999px;padding:2px 12px;font-size:.85rem;font-weight:600;margin:2px 8px 6px 0}
+.byline{color:var(--muted);font-size:.9rem;margin:0}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:12px}
+@media (min-width:900px){
+  .grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  .span2{grid-column:1 / -1}
+}
+.col{display:grid;gap:16px;min-width:0;align-content:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.panel h2{font-size:1.02rem;margin:0 0 6px;font-weight:650}
+.cap{color:var(--muted);font-size:.86rem;margin:8px 0 0}
+#view3d{position:relative;width:100%;aspect-ratio:4/3;min-height:280px;max-height:72vh;border-radius:8px;overflow:hidden;background:#05070f}
+#view3d canvas{display:block;touch-action:none}
+#loading3d{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem}
+.lbls{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;font-size:12px;color:var(--text);background:rgba(10,15,28,.72);padding:1px 6px;border-radius:4px;white-space:nowrap;will-change:transform}
+.note3d{position:absolute;left:8px;bottom:6px;right:8px;font-size:11.5px;color:var(--muted);pointer-events:none;text-shadow:0 0 3px #000}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#notice3d{display:none;margin:0;padding:10px 12px;border:1px dashed var(--warn);border-radius:8px;color:var(--warn);font-size:.92rem}
+.cbox{position:relative;width:100%}
+.cbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#boxChord{aspect-ratio:1/0.86}
+#boxLC{aspect-ratio:16/10.5;min-height:220px}
+#boxEvid{aspect-ratio:16/4.6;min-height:190px}
+button,select{font:inherit;color:var(--text);background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:7px 12px;min-height:40px;cursor:pointer}
+button:hover,select:hover{background:var(--btnh)}
+button[aria-pressed="true"]{background:#2b3d6b;border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button:focus:not(:focus-visible){outline:none}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.controls{display:grid;gap:10px}
+.yearline{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.yearline label{font-weight:650}
+#yearOut{font-variant-numeric:tabular-nums;font-size:1.25rem;font-weight:700}
+#spanState{font-size:.85rem;border-radius:999px;padding:1px 10px;border:1px solid var(--line);color:var(--muted)}
+#spanState.proj{border-color:var(--warn);color:var(--warn)}
+#spanState.meas{border-color:var(--accent);color:var(--accent)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#2a3858;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--text);margin-top:-6px;border:2px solid #0a0f1c}
+input[type=range]::-moz-range-track{height:6px;background:#2a3858;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--text);border:2px solid #0a0f1c}
+.scale{position:relative;height:30px;margin:0 9px;font-size:11.5px;color:var(--muted)}
+.scale .band{position:absolute;top:2px;height:6px;background:var(--accent);border-radius:3px;opacity:.9}
+.scale .tick{position:absolute;top:0;width:2px;height:10px;background:var(--text);margin-left:-1px}
+.scale .yl{position:absolute;top:11px;transform:translateX(-50%);white-space:nowrap}
+.scale .yl.mid{color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row label{font-size:.92rem}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--warn)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 4px}
+.ro{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}
+.ro .k{display:block;font-size:.76rem;color:var(--muted)}
+.ro .v{display:block;font-size:1.05rem;font-weight:650;font-variant-numeric:tabular-nums}
+.ro .s{display:block;font-size:.74rem;color:var(--muted)}
+.slope{margin:2px 0 6px;font-size:.95rem}
+.text h2{font-size:1.05rem;margin:0 0 6px}
+.text ul{margin:.3em 0 .4em;padding-left:1.2em}
+.text li{margin:.3em 0}
+.text h3{font-size:.95rem;margin:.8em 0 .1em;color:var(--accent)}
+.text p{margin:.4em 0}
+.refs{font-size:.88rem;color:var(--muted)}
+footer{color:var(--muted);font-size:.82rem;padding:16px 0 24px}
+@media (max-width:420px){ .wrap{padding:16px} button,select{padding:7px 10px} }
+@media (prefers-reduced-motion: reduce){ *{scroll-behavior:auto} }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>WASP-167 b: is its orbit twisting?</h1>
+  <p class="summary">Five NASA TESS visits (2019 to 2026) show this giant planet's transits (its passages in front of its star) getting longer by about <strong>0.83 ± 0.14 minutes per year</strong>, as if its path across the star is sliding toward the centre, possibly because the fast-spinning star's bulging equator is slowly twisting the planet's tilted orbit.</p>
+  <span class="tag">Candidate result — not peer reviewed</span>
+  <p class="byline">Jason Bogovich · Emerging Technology final project · data: NASA TESS</p>
+</header>
+
+<main class="grid">
+  <div class="col">
+    <section class="panel" aria-labelledby="h3d">
+      <h2 id="h3d">The system in 3D</h2>
+      <div id="view3d" role="img" aria-label="3D view of the star WASP-167, its spin axis, and the orbit of planet WASP-167 b. Drag to rotate, scroll to zoom.">
+        <div id="loading3d">Loading the 3D view…</div>
+        <div class="lbls" id="lbls3d"></div>
+        <div class="note3d">Drag to turn · scroll or pinch to zoom · star's flattening exaggerated (6 %) · spin axis assumed to lie in the sky plane</div>
+      </div>
+      <p id="notice3d" role="status"></p>
+      <div class="btnrow" id="btns3d" hidden>
+        <button type="button" id="btnEarth">View from Earth</button>
+        <button type="button" id="btnReset">Reset view</button>
+      </div>
+      <p class="cap">Blue ring: the planet's orbit. Orange line: the star's spin axis. Blue arrow: the orbit's axis. They point almost opposite ways, so the planet orbits backwards relative to the star's spin (retrograde). Planet and star are to scale; time runs slower near the transit so you can watch it.</p>
+    </section>
+
+    <section class="panel controls" aria-labelledby="hctl">
+      <h2 id="hctl">Controls</h2>
+      <div class="yearline">
+        <label for="year">Year</label>
+        <output id="yearOut" for="year">2026.27</output>
+        <span id="spanState" class="meas">measured span</span>
+      </div>
+      <div>
+        <input type="range" id="year" min="2012" max="2040" step="0.01" value="2026.27" aria-describedby="yearHelp">
+        <div class="scale" id="yearScale" aria-hidden="true"></div>
+        <p class="cap" id="yearHelp" style="margin-top:0">Arrow keys move 0.25 years (Shift: 1 year). The highlighted stretch is where TESS actually measured; outside it is a projection.</p>
+      </div>
+      <div class="row" id="secBtns" role="group" aria-label="Jump to a measured TESS visit"></div>
+      <div class="row">
+        <button type="button" id="btnPlay" aria-pressed="true">Pause orbit</button>
+        <button type="button" id="btnSweep" aria-pressed="false">Play years</button>
+        <label for="speed">Speed</label>
+        <select id="speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="exag"> Exaggerate change ×10 (pictures only; the light curve stays real)</label>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel" aria-labelledby="hsky">
+      <h2 id="hsky">What TESS sees</h2>
+      <div class="cbox" id="boxChord"><canvas id="cvChord" role="img" aria-label="The star's disc as seen from Earth with the five measured planet paths, one per TESS visit, labelled by year."></canvas></div>
+      <p class="cap">The star as seen from Earth (edges look dimmer: limb darkening). Each line is the planet's path during one TESS visit (a "sector", about 27 days of watching). Later paths sit closer to the centre. The real shift is tiny, about 0.02 of the star's radius.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="hlc">
+      <h2 id="hlc">The light curve (star brightness during a transit)</h2>
+      <div class="readouts">
+        <div class="ro"><span class="k">Year</span><span class="v" id="roYear">–</span><span class="s" id="roYearS">–</span></div>
+        <div class="ro"><span class="k">Path height b</span><span class="v" id="roB">–</span><span class="s" id="roBS">–</span></div>
+        <div class="ro"><span class="k">Transit duration</span><span class="v" id="roDur">–</span><span class="s" id="roT">–</span></div>
+        <div class="ro"><span class="k">Change since 2019</span><span class="v" id="roDelta">–</span><span class="s">longer path, longer dip</span></div>
+      </div>
+      <div class="cbox" id="boxLC"><canvas id="cvLC" role="img" aria-label="Brightness of the star versus hours from mid-transit: real TESS points with error bars and the model curve."></canvas></div>
+      <p class="cap" id="lcCap">–</p>
+    </section>
+  </div>
+
+  <section class="panel span2" aria-labelledby="hev">
+    <h2 id="hev">The evidence: path height b over time</h2>
+    <p class="slope" id="slopeTxt">–</p>
+    <div class="cbox" id="boxEvid"><canvas id="cvEvid" role="img" aria-label="Measured path height b for five TESS visits versus year, with a fitted straight line and a dashed projection."></canvas></div>
+    <p class="cap" id="evCap">–</p>
+  </section>
+
+  <section class="panel text" aria-labelledby="hhow">
+    <h2 id="hhow">How to read this</h2>
+    <ul>
+      <li><strong>b</strong> is the planet's path height: how far from the star's centre it crosses, in star radii (0 = dead centre, 1 = the edge).</li>
+      <li>In <strong>What TESS sees</strong>, each coloured line is one visit's path. A path nearer the centre is a longer chord, so the planet takes longer to cross.</li>
+      <li>In the <strong>light curve</strong>, brightness dips while the planet blocks part of the star. Compare the solid curve with the faint dashed 2019 curve: the dip gets wider.</li>
+      <li><strong>Why would the path move?</strong> The star spins fast (one turn in under about 1.8 days), so it bulges at its equator. That bulge tugs on the planet's tilted orbit and makes it slowly swivel, like a wobbling top. Astronomers call this nodal precession (the orbit slowly swivels). As it swivels, the path we see slides across the star.</li>
+    </ul>
+  </section>
+
+  <section class="panel text" aria-labelledby="hknown">
+    <h2 id="hknown">What is and is not known</h2>
+    <h3>Known</h3>
+    <ul>
+      <li>The orbit is strongly tilted and retrograde (goes against the star's spin): sky-projected spin-orbit angle about −165° (Temple et al. 2017).</li>
+      <li>The star rotates fast (measured surface speed about 50 km/s).</li>
+      <li>The transit durations measured from five TESS sectors, and the path height b fitted to each with a physical transit model.</li>
+    </ul>
+    <h3>Assumed</h3>
+    <ul>
+      <li>The star's 3D tilt toward us is not measured; this page assumes its spin axis lies in the sky plane.</li>
+      <li>The change in b is a straight line in time; the projection outside 2019–2026 is only that line extended.</li>
+      <li>Circular orbit; the star's flattening is drawn exaggerated.</li>
+    </ul>
+    <h3>Not yet done</h3>
+    <ul>
+      <li>Independent confirmation, by other telescopes, other analyses, or future TESS visits. Until then this is a candidate result.</li>
+    </ul>
+    <p class="refs">References: Temple, L. Y. et al. 2017, MNRAS (discovery of WASP-167 b and its retrograde orbit). Kálmán, Sz. et al. 2024, A&amp;A 687, A144. Light curves: NASA TESS mission, phase-folded in 5-minute bins.</p>
+  </section>
+</main>
+<footer>All numbers on this page are computed in your browser from the embedded data. Nothing is sent anywhere.</footer>
+</div>
+
+<script>
+(function () {
+'use strict';
+/* ---------- embedded data (data/wasp167_animation.json) ---------- */
+var D = {"planet":"WASP-167 b","period_days":2.0219596,"a_over_rstar":4.1983,"rp_over_rstar":0.09687,"limb_darkening":[0.253,0.153],"db_dt_per_year":-0.00316,"db_dt_err":0.0007,"published":{"lambda_deg":-165,"lambda_err":5,"vsini_kms":49.94,"teff_k":7000,"b_temple2017":0.77,"b_kalman2024":0.7627,"rotation_period_days_upper":1.81},"duration_trend_min_per_year":0.83,"duration_trend_err":0.14,"sectors":[{"sector":10,"year":2019.27,"b":0.7612,"b_err":0.0077,"n_transits":10,"model_duration_min":177.0,"hours":[-2.9583,-2.875,-2.7917,-2.7083,-2.625,-2.5417,-2.4583,-2.375,-2.2917,-2.2083,-2.125,-2.0417,-1.9583,-1.875,-1.7917,-1.7083,-1.625,-1.5417,-1.4583,-1.375,-1.2917,-1.2083,-1.125,-1.0417,-0.9583,-0.875,-0.7917,-0.7083,-0.625,-0.5417,-0.4583,-0.375,-0.2917,-0.2083,-0.125,-0.0417,0.0417,0.125,0.2083,0.2917,0.375,0.4583,0.5417,0.625,0.7083,0.7917,0.875,0.9583,1.0417,1.125,1.2083,1.2917,1.375,1.4583,1.5417,1.625,1.7083,1.7917,1.875,1.9583,2.0417,2.125,2.2083,2.2917,2.375,2.4583,2.5417,2.625,2.7083,2.7917,2.875,2.9583],"flux":[1.000088,1.000185,1.000123,1.000063,0.99994,0.999968,1.000001,0.999956,1.0,0.999504,0.999862,1.000159,1.000381,1.000143,0.999984,0.99987,0.999768,0.999546,1.000101,0.99894,0.997302,0.9964,0.994389,0.99326,0.992474,0.990964,0.991634,0.99094,0.991038,0.990223,0.991301,0.990824,0.990553,0.991059,0.990597,0.990578,0.990102,0.990285,0.990893,0.990479,0.991011,0.990209,0.990475,0.991108,0.990894,0.990918,0.991061,0.991917,0.993218,0.994284,0.995837,0.998049,0.999031,0.999475,1.000133,0.99971,0.99999,0.99981,1.000411,0.999916,0.99988,1.000038,1.000583,1.000055,1.000385,1.000179,0.999608,0.999731,0.999935,0.999623,1.00021,0.999459],"flux_err":[0.000248,0.00025,0.000234,0.000301,0.000262,0.000273,0.000237,0.000364,0.000214,0.000326,0.000298,0.000257,0.000231,0.000229,0.000269,0.000221,0.000275,0.000311,0.00028,0.00027,0.000235,0.000299,0.00021,0.00028,0.000278,0.000303,0.000257,0.000238,0.000315,0.000273,0.000354,0.000251,0.000292,0.000256,0.000225,0.000321,0.00027,0.000341,0.000259,0.0003,0.000188,0.000272,0.000303,0.000239,0.000395,0.000301,0.000263,0.000309,0.000353,0.00035,0.000373,0.000399,0.000314,0.000293,0.000242,0.000328,0.000279,0.000282,0.000198,0.000292,0.000266,0.000306,0.000352,0.000329,0.000271,0.000294,0.000245,0.000264,0.000211,0.000243,0.000288,0.000252]},{"sector":37,"year":2021.29,"b":0.7565,"b_err":0.0079,"n_transits":10,"model_duration_min":177.0,"hours":[-2.9583,-2.875,-2.7917,-2.7083,-2.625,-2.5417,-2.4583,-2.375,-2.2917,-2.2083,-2.125,-2.0417,-1.9583,-1.875,-1.7917,-1.7083,-1.625,-1.5417,-1.4583,-1.375,-1.2917,-1.2083,-1.125,-1.0417,-0.9583,-0.875,-0.7917,-0.7083,-0.625,-0.5417,-0.4583,-0.375,-0.2917,-0.2083,-0.125,-0.0417,0.0417,0.125,0.2083,0.2917,0.375,0.4583,0.5417,0.625,0.7083,0.7917,0.875,0.9583,1.0417,1.125,1.2083,1.2917,1.375,1.4583,1.5417,1.625,1.7083,1.7917,1.875,1.9583,2.0417,2.125,2.2083,2.2917,2.375,2.4583,2.5417,2.625,2.7083,2.7917,2.875,2.9583],"flux":[1.000244,0.999231,1.000644,0.9999,1.000083,1.000083,1.000464,0.9999,0.999881,0.999979,1.000035,0.999685,0.999898,1.000284,1.000206,1.000202,0.999676,0.999763,0.999672,0.999269,0.99737,0.995296,0.994529,0.993409,0.991724,0.991459,0.991026,0.991333,0.990837,0.9906,0.990926,0.990701,0.990458,0.9907,0.990339,0.990672,0.990049,0.990361,0.991093,0.990446,0.990848,0.990553,0.991185,0.990625,0.991228,0.99118,0.991221,0.992044,0.993394,0.994283,0.995508,0.997328,0.99866,0.999691,0.999982,1.000584,0.999963,0.999538,0.999791,0.999513,1.0005,0.99957,0.999821,1.00029,0.999289,1.000609,0.999837,1.000162,0.999951,1.000207,1.000311,1.000307],"flux_err":[0.000288,0.000309,0.000302,0.000301,0.000292,0.000336,0.000339,0.000231,0.000248,0.00029,0.000236,0.000304,0.000292,0.000322,0.000298,0.000354,0.000256,0.000319,0.000234,0.000218,0.000298,0.000277,0.000341,0.000287,0.000213,0.000332,0.000385,0.000325,0.000267,0.000315,0.000304,0.000276,0.000286,0.000376,0.000254,0.000377,0.000272,0.000292,0.000319,0.000289,0.000339,0.000339,0.000337,0.000329,0.000263,0.000282,0.000261,0.000298,0.000328,0.000315,0.000293,0.000333,0.000292,0.000318,0.000193,0.000284,0.000321,0.000268,0.000306,0.000293,0.00032,0.000351,0.000329,0.0003,0.000243,0.000301,0.000314,0.000247,0.000353,0.000226,0.000226,0.000309]},{"sector":64,"year":2023.3,"b":0.7436,"b_err":0.0081,"n_transits":12,"model_duration_min":180.0,"hours":[-2.9583,-2.875,-2.7917,-2.7083,-2.625,-2.5417,-2.4583,-2.375,-2.2917,-2.2083,-2.125,-2.0417,-1.9583,-1.875,-1.7917,-1.7083,-1.625,-1.5417,-1.4583,-1.375,-1.2917,-1.2083,-1.125,-1.0417,-0.9583,-0.875,-0.7917,-0.7083,-0.625,-0.5417,-0.4583,-0.375,-0.2917,-0.2083,-0.125,-0.0417,0.0417,0.125,0.2083,0.2917,0.375,0.4583,0.5417,0.625,0.7083,0.7917,0.875,0.9583,1.0417,1.125,1.2083,1.2917,1.375,1.4583,1.5417,1.625,1.7083,1.7917,1.875,1.9583,2.0417,2.125,2.2083,2.2917,2.375,2.4583,2.5417,2.625,2.7083,2.7917,2.875,2.9583],"flux":[1.000038,1.000324,0.999477,1.000226,0.999855,1.000521,0.999328,0.999646,1.000219,0.999825,1.00013,0.999937,1.000054,0.999917,1.000196,0.999664,1.000336,0.999923,0.999513,0.998573,0.996934,0.995664,0.993513,0.99259,0.991714,0.99123,0.990956,0.990869,0.991297,0.990721,0.990198,0.990827,0.990742,0.99066,0.990436,0.990207,0.990546,0.99101,0.990576,0.990237,0.991267,0.990999,0.990912,0.990802,0.990481,0.991065,0.991396,0.991801,0.992332,0.994105,0.995492,0.996616,0.99821,0.999665,0.999853,0.999161,0.999986,1.000309,1.000388,0.999877,0.999499,1.000096,1.000006,0.999808,1.00025,0.999881,0.999989,1.000493,1.000032,0.999852,1.000413,1.000049],"flux_err":[0.000269,0.000255,0.000246,0.000269,0.000231,0.000266,0.000225,0.000247,0.000243,0.000237,0.000237,0.000328,0.000306,0.000273,0.000238,0.000239,0.000251,0.000239,0.000267,0.000232,0.000283,0.000257,0.000226,0.000268,0.000267,0.000311,0.000322,0.000344,0.000258,0.000251,0.000327,0.000257,0.000249,0.000233,0.000384,0.000282,0.000213,0.000258,0.000258,0.000335,0.00037,0.000331,0.000298,0.000336,0.000334,0.000227,0.000291,0.000309,0.000284,0.000286,0.000228,0.000251,0.000362,0.000225,0.000262,0.000265,0.000236,0.000288,0.000298,0.000354,0.000274,0.000204,0.000301,0.000269,0.000256,0.000295,0.000295,0.000306,0.000258,0.000288,0.000298,0.000229]},{"sector":101,"year":2026.2,"b":0.7369,"b_err":0.0095,"n_transits":11,"model_duration_min":183.0,"hours":[-2.9583,-2.875,-2.7917,-2.7083,-2.625,-2.5417,-2.4583,-2.375,-2.2917,-2.2083,-2.125,-2.0417,-1.9583,-1.875,-1.7917,-1.7083,-1.625,-1.5417,-1.4583,-1.375,-1.2917,-1.2083,-1.125,-1.0417,-0.9583,-0.875,-0.7917,-0.7083,-0.625,-0.5417,-0.4583,-0.375,-0.2917,-0.2083,-0.125,-0.0417,0.0417,0.125,0.2083,0.2917,0.375,0.4583,0.5417,0.625,0.7083,0.7917,0.875,0.9583,1.0417,1.125,1.2083,1.2917,1.375,1.4583,1.5417,1.625,1.7083,1.7917,1.875,1.9583,2.0417,2.125,2.2083,2.2917,2.375,2.4583,2.5417,2.625,2.7083,2.7917,2.875,2.9583],"flux":[0.99997,0.999478,1.000389,1.000107,1.000156,1.000096,1.000057,1.000183,0.999533,1.000491,0.999745,1.000391,0.999895,1.000038,1.000584,0.999692,1.000368,0.999893,0.99977,0.998252,0.996275,0.995534,0.993336,0.992112,0.991759,0.991407,0.991146,0.990891,0.991023,0.990953,0.990582,0.990241,0.990394,0.990539,0.990557,0.990637,0.990866,0.989929,0.990268,0.990959,0.990493,0.990843,0.990592,0.990568,0.99111,0.991229,0.991353,0.991556,0.991869,0.993566,0.995191,0.996816,0.99849,0.99919,1.00007,0.999956,1.000184,1.000063,0.999988,0.999385,0.999905,0.999616,0.999728,1.000324,0.999614,0.999674,1.000146,1.000255,1.000122,0.999819,0.999677,0.999895],"flux_err":[0.000328,0.000303,0.000304,0.000311,0.000274,0.000244,0.000244,0.000307,0.000267,0.00033,0.000295,0.000289,0.000298,0.000249,0.000313,0.000261,0.000211,0.000369,0.000248,0.000271,0.000274,0.000204,0.000223,0.00032,0.000248,0.000241,0.000314,0.000247,0.000314,0.000282,0.000285,0.000291,0.000296,0.000241,0.000244,0.000226,0.000241,0.000237,0.000334,0.000284,0.000329,0.000342,0.000259,0.000275,0.000248,0.000242,0.000207,0.000271,0.000236,0.000217,0.00038,0.000281,0.000284,0.000274,0.00032,0.000288,0.000348,0.000251,0.000293,0.000331,0.000315,0.000224,0.000333,0.000232,0.000308,0.000273,0.000281,0.000278,0.000239,0.000322,0.000304,0.000212]},{"sector":102,"year":2026.27,"b":0.7427,"b_err":0.0079,"n_transits":10,"model_duration_min":180.0,"hours":[-2.9583,-2.875,-2.7917,-2.7083,-2.625,-2.5417,-2.4583,-2.375,-2.2917,-2.2083,-2.125,-2.0417,-1.9583,-1.875,-1.7917,-1.7083,-1.625,-1.5417,-1.4583,-1.375,-1.2917,-1.2083,-1.125,-1.0417,-0.9583,-0.875,-0.7917,-0.7083,-0.625,-0.5417,-0.4583,-0.375,-0.2917,-0.2083,-0.125,-0.0417,0.0417,0.125,0.2083,0.2917,0.375,0.4583,0.5417,0.625,0.7083,0.7917,0.875,0.9583,1.0417,1.125,1.2083,1.2917,1.375,1.4583,1.5417,1.625,1.7083,1.7917,1.875,1.9583,2.0417,2.125,2.2083,2.2917,2.375,2.4583,2.5417,2.625,2.7083,2.7917,2.875,2.9583],"flux":[0.999246,0.99994,1.000157,0.999791,0.999893,0.999937,1.000501,0.999919,0.999926,1.000147,0.999888,0.999824,0.999642,1.000073,0.999943,1.000152,0.99964,1.000197,0.999437,0.997922,0.996529,0.995043,0.993792,0.992425,0.991594,0.992003,0.991417,0.99082,0.99123,0.991431,0.991276,0.990896,0.990282,0.991169,0.990708,0.990574,0.990864,0.990634,0.990727,0.990988,0.990494,0.990816,0.991102,0.991239,0.991033,0.991293,0.991604,0.9919,0.992781,0.993651,0.99506,0.997153,0.998092,1.000201,1.000816,0.999986,0.999964,1.000176,0.999756,1.00036,1.00019,1.000022,1.00052,0.999631,0.999514,1.000307,1.000193,0.999698,0.999835,1.000155,1.000104,1.000106],"flux_err":[0.000257,0.000216,0.00025,0.000228,0.000274,0.00026,0.000202,0.000256,0.000227,0.000278,0.000237,0.000259,0.000307,0.000293,0.000255,0.000228,0.000322,0.000242,0.000266,0.00026,0.000217,0.000235,0.0003,0.000281,0.000288,0.000265,0.000374,0.000206,0.000227,0.00023,0.000284,0.000203,0.000263,0.000247,0.000287,0.000237,0.00031,0.000284,0.00027,0.000238,0.000262,0.000232,0.000235,0.000219,0.000286,0.000233,0.000379,0.000247,0.000286,0.000226,0.000258,0.000239,0.000313,0.000306,0.000349,0.000231,0.000386,0.000246,0.000245,0.000183,0.000202,0.000221,0.000263,0.000197,0.000249,0.000285,0.000266,0.000253,0.000195,0.000251,0.000218,0.00017]}]};
+
+/* ---------- constants ---------- */
+var P_DAYS = D.period_days, P_H = P_DAYS * 24, P_MIN = P_DAYS * 1440;
+var aR = D.a_over_rstar, k = D.rp_over_rstar;
+var u1 = D.limb_darkening[0], u2 = D.limb_darkening[1];
+var S = D.sectors, NS = S.length;
+var YMIN = 2012, YMAX = 2040, EXAG = 10;
+var RAMP = ['#6f86ff', '#4fb0e0', '#45c8a0', '#b5dc5a', '#ffe36e']; /* lightness rises early -> late */
+var MINUS = '−';
+var FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+var TWO_PI = Math.PI * 2;
+var LAM = D.published.lambda_deg * Math.PI / 180;
+var SKY_SX = -Math.sin(LAM), SKY_SY = Math.cos(LAM); /* spin axis in the sky plane (orbit axis projects to +y) */
+var reduceMotion = false;
+try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+function clampB(b) { if (!(b > 0)) return 0; return b > 1 + k ? 1 + k : b; }
+function fmtS(x, d) { var s = Math.abs(x).toFixed(d); return (x < 0 && Number(s) !== 0 ? MINUS : (x > 0 && Number(s) !== 0 ? '+' : '')) + s; }
+function fmtN(x, d) { var s = Math.abs(x).toFixed(d); return (x < 0 && Number(s) !== 0 ? MINUS : '') + s; }
+
+/* ---------- weighted straight-line fit of b versus year ---------- */
+var fit = (function () {
+  var W = 0, X = 0, Y = 0, i, w;
+  for (i = 0; i < NS; i++) { w = 1 / (S[i].b_err * S[i].b_err); W += w; X += w * S[i].year; Y += w * S[i].b; }
+  var x0 = X / W, b0 = Y / W, Sxx = 0, Sxy = 0;
+  for (i = 0; i < NS; i++) { w = 1 / (S[i].b_err * S[i].b_err); Sxx += w * (S[i].year - x0) * (S[i].year - x0); Sxy += w * (S[i].year - x0) * (S[i].b - b0); }
+  return { x0: x0, b0: b0, m: Sxy / Sxx, merr: Math.sqrt(1 / Sxx) };
+})();
+function bTrend(y) { return clampB(fit.b0 + fit.m * (y - fit.x0)); }
+
+/* ---------- limb-darkened occultation table: flux versus z ---------- */
+var NZ = 600, ZMAX = 1 + k + 0.01, FTAB = new Float64Array(NZ + 2);
+(function () {
+  var nr = 24, nt = 48, norm = Math.PI * (1 - u1 / 3 - u2 / 6);
+  var dr = k / nr, dth = TWO_PI / nt, cosT = new Float64Array(nt), i, j, m;
+  for (m = 0; m < nt; m++) cosT[m] = Math.cos((m + 0.5) * dth);
+  for (i = 0; i <= NZ + 1; i++) {
+    var z = ZMAX * i / NZ, blocked = 0;
+    for (j = 0; j < nr; j++) {
+      var rho = (j + 0.5) * dr, dA = rho * dr * dth;
+      for (m = 0; m < nt; m++) {
+        var d2 = z * z + rho * rho + 2 * z * rho * cosT[m];
+        if (d2 < 1) { var om = 1 - Math.sqrt(1 - d2); blocked += (1 - u1 * om - u2 * om * om) * dA; }
+      }
+    }
+    FTAB[i] = 1 - blocked / norm;
+  }
+})();
+function fluxAtZ(z) {
+  if (!(z < ZMAX)) return 1;
+  var f = z / ZMAX * NZ, i = f | 0, t = f - i;
+  return FTAB[i] + (FTAB[i + 1] - FTAB[i]) * t;
+}
+/* t in hours from mid-transit; b = impact parameter */
+function modelFlux(tH, b) {
+  var phi = TWO_PI * tH / P_H, c = Math.cos(phi);
+  if (c <= 0) return 1;
+  var s = Math.sin(phi), x = aR * s, y = b * c;
+  return fluxAtZ(Math.sqrt(x * x + y * y));
+}
+/* total duration T14 in minutes */
+function T14(b) {
+  var q = (1 + k) * (1 + k) - b * b;
+  if (!(q > 0)) return 0;
+  var ci = b / aR, si = Math.sqrt(1 - ci * ci);
+  var arg = Math.sqrt(q) / (aR * si);
+  if (arg > 1) arg = 1;
+  return P_MIN / Math.PI * Math.asin(arg);
+}
+
+/* ---------- shared state (read by the 3D module) ---------- */
+var st = {
+  year: S[NS - 1].year, lock: -1, b: 0, bDisp: 0, nearest: NS - 1,
+  tH: -1.2, spin: 0, playing: !reduceMotion, sweeping: false, speed: 1,
+  exaggerate: false, version: 0, ready3d: false, failed3d: false
+};
+var W = window.W167 = {
+  data: D, aR: aR, k: k, u1: u1, u2: u2, P_H: P_H,
+  lambdaDeg: D.published.lambda_deg, protDays: D.published.rotation_period_days_upper,
+  state: st, fit: fit, bTrend: bTrend, modelFlux: modelFlux, T14: T14,
+  hook3d: null, reduceMotion: reduceMotion,
+  fail3d: function (msg) {
+    st.failed3d = true; W.hook3d = null;
+    var v = document.getElementById('view3d'); if (v) v.style.display = 'none';
+    var b = document.getElementById('btns3d'); if (b) b.hidden = true;
+    var n = document.getElementById('notice3d'); if (n) { n.textContent = msg; n.style.display = 'block'; }
+  },
+  ready3d: function () {
+    st.ready3d = true;
+    var l = document.getElementById('loading3d'); if (l) l.style.display = 'none';
+    var b = document.getElementById('btns3d'); if (b) b.hidden = false;
+  }
+};
+setTimeout(function () {
+  if (!st.ready3d && !st.failed3d) W.fail3d('3D view unavailable (three.js did not load). The 2D panels below still work.');
+}, 15000);
+
+function disp(b) { return st.exaggerate ? clampB(fit.b0 + EXAG * (b - fit.b0)) : b; }
+function nearestSector(y) { var bi = 0, bd = 1e9; for (var i = 0; i < NS; i++) { var d = Math.abs(S[i].year - y); if (d < bd) { bd = d; bi = i; } } return bi; }
+function inMeasured(y) { return y >= S[0].year - 0.02 && y <= S[NS - 1].year + 0.02; }
+function refB() { return st.lock >= 0 ? S[0].b : bTrend(S[0].year); }
+
+/* ---------- DOM ---------- */
+var $ = function (id) { return document.getElementById(id); };
+var slider = $('year'), yearOut = $('yearOut'), spanState = $('spanState');
+var btnPlay = $('btnPlay'), btnSweep = $('btnSweep'), speedSel = $('speed'), exag = $('exag');
+var roYear = $('roYear'), roYearS = $('roYearS'), roB = $('roB'), roBS = $('roBS'), roDur = $('roDur'), roT = $('roT'), roDelta = $('roDelta');
+var lcCap = $('lcCap'), evCap = $('evCap');
+var secBtns = [];
+
+(function buildScale() {
+  var sc = $('yearScale'), span = YMAX - YMIN;
+  function pct(y) { return ((y - YMIN) / span * 100).toFixed(3) + '%'; }
+  var band = document.createElement('div'); band.className = 'band';
+  band.style.left = pct(S[0].year); band.style.width = ((S[NS - 1].year - S[0].year) / span * 100).toFixed(3) + '%';
+  sc.appendChild(band);
+  for (var i = 0; i < NS; i++) { var t = document.createElement('div'); t.className = 'tick'; t.style.left = pct(S[i].year); t.style.background = RAMP[i]; sc.appendChild(t); }
+  var labs = [[2012, ''], [2019.27, 'mid'], [2026.27, 'mid'], [2040, '']];
+  for (var j = 0; j < labs.length; j++) {
+    var l = document.createElement('span'); l.className = 'yl ' + labs[j][1]; l.style.left = pct(labs[j][0]);
+    l.textContent = labs[j][1] ? String(Math.floor(labs[j][0])) : String(labs[j][0]);
+    if (j === 0) { l.style.transform = 'none'; } if (j === labs.length - 1) { l.style.transform = 'translateX(-100%)'; }
+    sc.appendChild(l);
+  }
+})();
+
+(function buildSectorButtons() {
+  var host = $('secBtns');
+  for (var i = 0; i < NS; i++) {
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<span class="sw" style="background:' + RAMP[i] + '"></span>' + S[i].year.toFixed(2) + ' <span style="color:var(--muted)">S' + S[i].sector + '</span>';
+    b.setAttribute('aria-label', 'Jump to TESS sector ' + S[i].sector + ', year ' + S[i].year.toFixed(2));
+    (function (idx) { b.addEventListener('click', function () { stopSweep(); setYear(S[idx].year, idx); }); })(i);
+    host.appendChild(b); secBtns.push(b);
+  }
+})();
+
+$('slopeTxt').innerHTML = 'Slope: <strong>' + fmtN(D.db_dt_per_year, 4) + ' ± ' + D.db_dt_err.toFixed(4) + '</strong> per year (project fit). Duration trend: +' + D.duration_trend_min_per_year.toFixed(2) + ' ± ' + D.duration_trend_err.toFixed(2) + ' minutes per year.';
+evCap.textContent = 'Dots: b fitted to each TESS sector, with error bars. Solid line: weighted straight-line fit to these five points, computed here (' + fmtN(fit.m, 4) + ' ± ' + fit.merr.toFixed(4) + ' per year from five points alone; the project fit above uses the full analysis). Dashed: the same line extended, a projection only. Shaded: the measured span.';
+
+/* ---------- canvas panels ---------- */
+function makePanel(boxId, cvId) {
+  var cv = $(cvId), cache = document.createElement('canvas');
+  return { box: $(boxId), cv: cv, ctx: cv.getContext('2d'), cache: cache, cctx: cache.getContext('2d'), w: 1, h: 1, dpr: 1 };
+}
+var PC = makePanel('boxChord', 'cvChord'), PL = makePanel('boxLC', 'cvLC'), PE = makePanel('boxEvid', 'cvEvid');
+var panels = [PC, PL, PE];
+var staticDirty = true, dynDirty = true;
+
+function sizePanel(p) {
+  var r = p.box.getBoundingClientRect();
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var w = Math.max(1, r.width), h = Math.max(1, r.height);
+  var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  p.w = w; p.h = h; p.dpr = dpr;
+  if (p.cv.width !== pw || p.cv.height !== ph) { p.cv.width = pw; p.cv.height = ph; p.cache.width = pw; p.cache.height = ph; }
+}
+function resizeAll() { for (var i = 0; i < panels.length; i++) sizePanel(panels[i]); staticDirty = true; }
+if (window.ResizeObserver) {
+  var ro = new ResizeObserver(function () { resizeAll(); });
+  for (var i = 0; i < panels.length; i++) ro.observe(panels[i].box);
+} else {
+  window.addEventListener('resize', resizeAll);
+}
+resizeAll();
+
+/* ===== "What TESS sees" ===== */
+function chordGeom(p) {
+  p.R = Math.min(p.w * 0.33, p.h * 0.38);
+  p.cx = p.w * 0.57; p.cy = p.h * 0.47;
+}
+function arrow(c, x1, y1, x2, y2, col) {
+  var a = Math.atan2(y2 - y1, x2 - x1), hl = 6;
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  c.beginPath(); c.moveTo(x2, y2);
+  c.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45));
+  c.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45));
+  c.closePath(); c.fill();
+}
+function drawChordStatic() {
+  var p = PC, c = p.cctx; chordGeom(p);
+  var R = p.R, cx = p.cx, cy = p.cy, i;
+  c.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
+  c.clearRect(0, 0, p.w, p.h);
+  /* soft glow */
+  var gg = c.createRadialGradient(cx, cy, R * 0.95, cx, cy, R * 1.35);
+  gg.addColorStop(0, 'rgba(255,220,170,0.22)'); gg.addColorStop(1, 'rgba(255,220,170,0)');
+  c.fillStyle = gg; c.beginPath(); c.arc(cx, cy, R * 1.35, 0, TWO_PI); c.fill();
+  /* limb-darkened disc */
+  var g = c.createRadialGradient(cx, cy, 0, cx, cy, R);
+  for (i = 0; i <= 16; i++) {
+    var t = i / 16, mu = Math.sqrt(Math.max(0, 1 - t * t)), om = 1 - mu, I = 1 - u1 * om - u2 * om * om;
+    g.addColorStop(t, 'rgb(' + Math.round(255 * I) + ',' + Math.round(240 * I) + ',' + Math.round(214 * I) + ')');
+  }
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, TWO_PI); c.fill();
+  /* spin axis (assumed in the sky plane) */
+  c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(255,170,90,0.95)'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(cx - 1.22 * SKY_SX * R, cy + 1.22 * SKY_SY * R); c.lineTo(cx + 1.22 * SKY_SX * R, cy - 1.22 * SKY_SY * R); c.stroke(); c.restore();
+  c.font = '11.5px ' + FONT; c.fillStyle = '#ffc89a'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillText("star's spin axis", cx + 1.22 * SKY_SX * R + 6, Math.min(p.h - 8, cy - 1.22 * SKY_SY * R));
+  /* chords */
+  var labs = [];
+  for (i = 0; i < NS; i++) {
+    var yb = disp(S[i].b), hw = Math.sqrt(Math.max(0, 1 - yb * yb)), Y = cy - yb * R;
+    c.strokeStyle = RAMP[i]; c.globalAlpha = (st.lock === i) ? 1 : 0.9; c.lineWidth = (st.lock === i) ? 3.5 : 1.6;
+    c.beginPath(); c.moveTo(cx - (hw + 0.08) * R, Y); c.lineTo(cx + (hw + 0.08) * R, Y); c.stroke();
+    c.globalAlpha = 1;
+    labs.push({ i: i, y: Y, y0: Y, x0: cx - (hw + 0.08) * R });
+  }
+  /* current path (trend), when not locked to a sector */
+  if (st.lock < 0) {
+    var yc = st.bDisp, hwc = Math.sqrt(Math.max(0, 1 - yc * yc)), Yc = cy - yc * R;
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2.2; c.setLineDash([6, 3]);
+    c.beginPath(); c.moveTo(cx - (hwc + 0.08) * R, Yc); c.lineTo(cx + (hwc + 0.08) * R, Yc); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.font = '600 11.5px ' + FONT;
+    c.fillText(inMeasured(st.year) ? 'now' : 'projection', cx + (hwc + 0.11) * R, Yc);
+  }
+  /* labels with simple collision avoidance */
+  labs.sort(function (a, b) { return a.y - b.y; });
+  var gap = 14;
+  for (i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < gap) labs[i].y = labs[i - 1].y + gap;
+  var mid = (labs[0].y0 + labs[labs.length - 1].y0) / 2, cen = (labs[0].y + labs[labs.length - 1].y) / 2, sh = mid - cen;
+  var lx = cx - R - 8;
+  c.font = '11.5px ' + FONT; c.textAlign = 'right';
+  for (i = 0; i < labs.length; i++) {
+    var L = labs[i], ly = L.y + sh, si = L.i;
+    c.strokeStyle = 'rgba(200,210,230,0.45)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(lx + 2, ly); c.lineTo(L.x0, L.y0); c.stroke();
+    c.fillStyle = RAMP[si]; c.fillRect(lx - 9, ly - 4, 8, 8);
+    c.fillStyle = (st.lock === si) ? '#ffffff' : '#dfe6f3';
+    c.fillText(S[si].year.toFixed(2), lx - 13, ly);
+  }
+  /* legend: directions */
+  c.textAlign = 'left'; c.font = '11.5px ' + FONT;
+  /* bottom-left corner, clear of the year labels at every width */
+  arrow(c, 10, p.h - 30, 34, p.h - 30, '#dfe6f3'); c.fillStyle = '#dfe6f3'; c.fillText('planet moves', 40, p.h - 30);
+  arrow(c, 34, p.h - 12, 10, p.h - 12, '#ffc89a'); c.fillStyle = '#ffc89a'; c.fillText("star's near side turns", 40, p.h - 12);
+  /* exaggeration label */
+  if (st.exaggerate) {
+    var txt = 'exaggerated ×10'; c.font = '700 12px ' + FONT; var tw = c.measureText(txt).width;
+    c.fillStyle = 'rgba(255,210,122,0.16)'; c.strokeStyle = '#ffd27a'; c.lineWidth = 1;
+    c.fillRect(p.w - tw - 18, 6, tw + 12, 20); c.strokeRect(p.w - tw - 18 + 0.5, 6.5, tw + 11, 19);
+    c.fillStyle = '#ffd27a'; c.textAlign = 'left'; c.fillText(txt, p.w - tw - 12, 16.5);
+    c.font = '11px ' + FONT; c.fillStyle = '#ffd27a'; c.textAlign = 'right';
+    c.fillText('heights ×10; timing not to scale', p.w - 6, 36);
+  }
+}
+function drawChordDyn() {
+  var p = PC, c = p.ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, p.cv.width, p.cv.height);
+  c.drawImage(p.cache, 0, 0);
+  c.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
+  var phi = TWO_PI * st.tH / P_H, cp = Math.cos(phi);
+  if (cp > 0) {
+    var x = aR * Math.sin(phi), y = st.bDisp * cp; /* true sky position; equals the straight chord y=b to within cos(phi) */
+    var X = p.cx + x * p.R, Y = p.cy - y * p.R, r = Math.max(2.5, k * p.R);
+    if (X > -r && X < p.w + r) {
+      c.fillStyle = '#070a12'; c.beginPath(); c.arc(X, Y, r, 0, TWO_PI); c.fill();
+      c.strokeStyle = 'rgba(190,215,255,0.9)'; c.lineWidth = 1.2; c.stroke();
+    }
+  }
+}
+
+/* ===== light curve ===== */
+var LC = { L: 50, R: 10, T: 12, B: 36, top: 0.2, bot: -1.2 };
+function lcX(p, h) { return LC.L + (h + 3) / 6 * (p.w - LC.L - LC.R); }
+function lcY(p, v) { return LC.T + (LC.top - v) / (LC.top - LC.bot) * (p.h - LC.T - LC.B); }
+function drawLCStatic() {
+  var p = PL, c = p.cctx, i;
+  c.setTransform(p.dpr, 0, 0, p.dpr, 0, 0); c.clearRect(0, 0, p.w, p.h);
+  c.font = '11.5px ' + FONT; c.textBaseline = 'middle';
+  /* grid */
+  c.strokeStyle = 'rgba(150,170,210,0.16)'; c.lineWidth = 1; c.fillStyle = '#aeb9d1';
+  c.textAlign = 'right';
+  for (var v = 0; v >= -1.0001; v -= 0.25) {
+    var y = Math.round(lcY(p, v)) + 0.5;
+    c.beginPath(); c.moveTo(LC.L, y); c.lineTo(p.w - LC.R, y); c.stroke();
+    c.fillText(v === 0 ? '0' : fmtN(v, 2), LC.L - 6, y);
+  }
+  c.textAlign = 'center';
+  for (var hh = -3; hh <= 3; hh++) {
+    var x = Math.round(lcX(p, hh)) + 0.5;
+    c.beginPath(); c.moveTo(x, LC.T); c.lineTo(x, p.h - LC.B); c.stroke();
+    c.fillText(hh === 0 ? '0' : fmtS(hh, 0), x, p.h - LC.B + 12);
+  }
+  c.fillText('hours from mid-transit', (LC.L + p.w - LC.R) / 2, p.h - 9);
+  c.save(); c.translate(12, (LC.T + p.h - LC.B) / 2); c.rotate(-Math.PI / 2); c.fillText('brightness change (%)', 0, 0); c.restore();
+  var n = st.nearest, sec = S[n], N = 260, t;
+  /* 2019 reference model (faint dashed) */
+  var rb = refB();
+  c.save(); c.setLineDash([5, 4]); c.strokeStyle = 'rgba(175,190,220,0.75)'; c.lineWidth = 1.4; c.beginPath();
+  for (i = 0; i <= N; i++) { t = -3 + 6 * i / N; var yy = lcY(p, (modelFlux(t, rb) - 1) * 100); if (i) c.lineTo(lcX(p, t), yy); else c.moveTo(lcX(p, t), yy); }
+  c.stroke(); c.restore();
+  /* real TESS points */
+  c.strokeStyle = RAMP[n]; c.fillStyle = RAMP[n]; c.lineWidth = 1; c.globalAlpha = 0.85;
+  for (i = 0; i < sec.hours.length; i++) {
+    var hx = sec.hours[i]; if (hx < -3 || hx > 3) continue;
+    var X = lcX(p, hx), V = (sec.flux[i] - 1) * 100, E = sec.flux_err[i] * 100;
+    c.beginPath(); c.moveTo(X, lcY(p, V - E)); c.lineTo(X, lcY(p, V + E)); c.stroke();
+    c.beginPath(); c.arc(X, lcY(p, V), 2.3, 0, TWO_PI); c.fill();
+  }
+  c.globalAlpha = 1;
+  /* model for current b */
+  c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath();
+  for (i = 0; i <= N; i++) { t = -3 + 6 * i / N; var ym = lcY(p, (modelFlux(t, st.b) - 1) * 100); if (i) c.lineTo(lcX(p, t), ym); else c.moveTo(lcX(p, t), ym); }
+  c.stroke();
+  /* legend (lower left, where the curve is flat) */
+  var lx = LC.L + 8, ly = lcY(p, -0.62);
+  c.textAlign = 'left'; c.font = '11px ' + FONT;
+  c.fillStyle = RAMP[n]; c.beginPath(); c.arc(lx + 6, ly, 2.6, 0, TWO_PI); c.fill();
+  c.fillStyle = '#dfe6f3'; c.fillText('TESS ' + sec.year.toFixed(2), lx + 16, ly);
+  c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(lx, ly + 16); c.lineTo(lx + 12, ly + 16); c.stroke();
+  c.fillText('model now', lx + 16, ly + 16);
+  c.save(); c.setLineDash([4, 3]); c.strokeStyle = 'rgba(175,190,220,0.9)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(lx, ly + 32); c.lineTo(lx + 12, ly + 32); c.stroke(); c.restore();
+  c.fillText('model 2019', lx + 16, ly + 32);
+}
+function drawLCDyn() {
+  var p = PL, c = p.ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, p.cv.width, p.cv.height);
+  c.drawImage(p.cache, 0, 0);
+  c.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
+  if (st.tH >= -3 && st.tH <= 3) {
+    var X = lcX(p, st.tH), Y = lcY(p, (modelFlux(st.tH, st.b) - 1) * 100);
+    c.strokeStyle = 'rgba(255,210,122,0.55)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(X, LC.T); c.lineTo(X, p.h - LC.B); c.stroke();
+    c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(X, Y, 5, 0, TWO_PI); c.fill();
+    c.strokeStyle = '#0a0f1c'; c.lineWidth = 1.5; c.stroke();
+  } else {
+    c.font = '11.5px ' + FONT; c.fillStyle = '#aeb9d1'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('planet is elsewhere in its orbit · next transit coming', (LC.L + p.w - LC.R) / 2, LC.T + 12);
+  }
+}
+
+/* ===== evidence strip ===== */
+var EV = { L: 52, R: 12, T: 14, B: 28 };
+function drawEvid() {
+  var p = PE, c = p.ctx, i;
+  c.setTransform(p.dpr, 0, 0, p.dpr, 0, 0); c.clearRect(0, 0, p.w, p.h);
+  var lo = Math.min(bTrend(YMAX), bTrend(YMIN)), hi = Math.max(bTrend(YMAX), bTrend(YMIN));
+  for (i = 0; i < NS; i++) { lo = Math.min(lo, S[i].b - S[i].b_err); hi = Math.max(hi, S[i].b + S[i].b_err); }
+  lo = Math.floor((lo - 0.004) / 0.01) * 0.01; hi = Math.ceil((hi + 0.004) / 0.01) * 0.01;
+  var pw = p.w - EV.L - EV.R, ph = p.h - EV.T - EV.B;
+  function X(y) { return EV.L + (y - YMIN) / (YMAX - YMIN) * pw; }
+  function Y(b) { return EV.T + (hi - b) / (hi - lo) * ph; }
+  /* measured span */
+  c.fillStyle = 'rgba(143,184,255,0.10)'; c.fillRect(X(S[0].year), EV.T, X(S[NS - 1].year) - X(S[0].year), ph);
+  c.font = '11px ' + FONT; c.textBaseline = 'middle';
+  /* grid */
+  c.strokeStyle = 'rgba(150,170,210,0.16)'; c.lineWidth = 1; c.fillStyle = '#aeb9d1'; c.textAlign = 'right';
+  var step = (hi - lo) > 0.1 ? 0.04 : 0.02;
+  for (var b = Math.ceil(lo / step) * step; b <= hi + 1e-9; b += step) {
+    var yy = Math.round(Y(b)) + 0.5; c.beginPath(); c.moveTo(EV.L, yy); c.lineTo(p.w - EV.R, yy); c.stroke();
+    c.fillText(b.toFixed(2), EV.L - 6, yy);
+  }
+  c.textAlign = 'center';
+  var ystep = pw < 420 ? 7 : 4;
+  for (var yr = YMIN; yr <= YMAX; yr += ystep) {
+    var xx = Math.round(X(yr)) + 0.5; c.beginPath(); c.moveTo(xx, EV.T); c.lineTo(xx, p.h - EV.B); c.stroke();
+    c.fillText(String(yr), xx, p.h - EV.B + 12);
+  }
+  c.save(); c.translate(12, EV.T + ph / 2); c.rotate(-Math.PI / 2); c.fillText('b (star radii)', 0, 0); c.restore();
+  /* fit line: solid in the measured span, dashed outside */
+  c.strokeStyle = '#cfd8ea'; c.lineWidth = 1.6;
+  c.save(); c.setLineDash([6, 5]);
+  c.beginPath(); c.moveTo(X(YMIN), Y(bTrend(YMIN))); c.lineTo(X(S[0].year), Y(bTrend(S[0].year))); c.stroke();
+  c.beginPath(); c.moveTo(X(S[NS - 1].year), Y(bTrend(S[NS - 1].year))); c.lineTo(X(YMAX), Y(bTrend(YMAX))); c.stroke();
+  c.restore();
+  c.lineWidth = 2.2; c.beginPath(); c.moveTo(X(S[0].year), Y(bTrend(S[0].year))); c.lineTo(X(S[NS - 1].year), Y(bTrend(S[NS - 1].year))); c.stroke();
+  c.fillStyle = '#aeb9d1'; c.textAlign = 'left';
+  c.fillText('projection', X(S[NS - 1].year) + 8, Y(bTrend(S[NS - 1].year + 2)) + 12);
+  /* points */
+  for (i = 0; i < NS; i++) {
+    var px = X(S[i].year);
+    c.strokeStyle = RAMP[i]; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(px, Y(S[i].b - S[i].b_err)); c.lineTo(px, Y(S[i].b + S[i].b_err)); c.stroke();
+    c.fillStyle = RAMP[i]; c.beginPath(); c.arc(px, Y(S[i].b), st.lock === i ? 5 : 3.6, 0, TWO_PI); c.fill();
+  }
+  /* current year marker */
+  var cx = X(st.year);
+  c.strokeStyle = 'rgba(255,210,122,0.8)'; c.lineWidth = 1.2;
+  c.beginPath(); c.moveTo(cx, EV.T); c.lineTo(cx, p.h - EV.B); c.stroke();
+  c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(cx, Y(st.b), 4.5, 0, TWO_PI); c.fill();
+  c.strokeStyle = '#0a0f1c'; c.lineWidth = 1.5; c.stroke();
+}
+
+/* ---------- readouts ---------- */
+var lastTTxt = 1e9;
+function updateReadouts() {
+  var y = st.year, meas = inMeasured(y);
+  yearOut.textContent = y.toFixed(2);
+  roYear.textContent = y.toFixed(2);
+  var stTxt = st.lock >= 0 ? ('measured: sector ' + S[st.lock].sector) : (meas ? 'measured span (trend line)' : 'projection');
+  roYearS.textContent = stTxt;
+  spanState.textContent = st.lock >= 0 ? ('measured: sector ' + S[st.lock].sector) : (meas ? 'measured span' : 'projection');
+  spanState.className = (st.lock >= 0 || meas) ? 'meas' : 'proj';
+  slider.setAttribute('aria-valuetext', y.toFixed(2) + ', ' + stTxt);
+  roB.textContent = st.b.toFixed(4);
+  roBS.textContent = st.lock >= 0 ? ('± ' + S[st.lock].b_err.toFixed(4) + ' measured') : 'from the fitted line';
+  var T = T14(st.b), T0 = T14(refB());
+  roDur.textContent = T.toFixed(1) + ' min';
+  roDelta.textContent = fmtS(T - T0, 1) + ' min';
+  for (var i = 0; i < NS; i++) secBtns[i].setAttribute('aria-pressed', st.lock === i ? 'true' : 'false');
+  var sec = S[st.nearest];
+  lcCap.textContent = 'Points: real TESS data from sector ' + sec.sector + ' (' + sec.year.toFixed(2) + '), ' + sec.n_transits + ' transits stacked, 5-minute bins' +
+    ((st.lock < 0 && !meas) ? ' (nearest measured visit; this year is a projection)' : '') +
+    '. White line: model for b = ' + st.b.toFixed(4) + '. Dashed: model for 2019. The yellow dot follows the planet.';
+  lastTTxt = 1e9;
+}
+function updateTimeText() {
+  var q = Math.round(st.tH * 10);
+  if (q === lastTTxt) return;
+  lastTTxt = q;
+  roT.textContent = 'planet at ' + fmtS(q / 10, 1) + ' h from mid-transit';
+}
+
+/* ---------- state changes ---------- */
+function setYear(y, lock) {
+  y = Number(y);
+  if (!(y >= YMIN)) y = YMIN;
+  if (y > YMAX) y = YMAX;
+  st.year = y; st.lock = (lock >= 0) ? lock : -1;
+  st.b = st.lock >= 0 ? S[st.lock].b : bTrend(y);
+  st.bDisp = disp(st.b);
+  st.nearest = st.lock >= 0 ? st.lock : nearestSector(y);
+  st.version++;
+  if (Math.abs(Number(slider.value) - y) > 0.004) slider.value = y.toFixed(2);
+  staticDirty = true;
+}
+function setPlaying(on) {
+  st.playing = on;
+  btnPlay.textContent = on ? 'Pause orbit' : 'Play orbit';
+  btnPlay.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+function stopSweep() { st.sweeping = false; btnSweep.textContent = 'Play years'; btnSweep.setAttribute('aria-pressed', 'false'); }
+function startSweep() {
+  if (st.year >= YMAX - 0.01) setYear(YMIN, -1);
+  st.sweeping = true; btnSweep.textContent = 'Stop years'; btnSweep.setAttribute('aria-pressed', 'true');
+}
+
+slider.addEventListener('input', function () { stopSweep(); setYear(parseFloat(slider.value), -1); });
+slider.addEventListener('keydown', function (e) {
+  var d = e.shiftKey ? 1 : 0.25, y = st.year, handled = true;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') y -= d;
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') y += d;
+  else if (e.key === 'PageDown') y -= 2;
+  else if (e.key === 'PageUp') y += 2;
+  else if (e.key === 'Home') y = YMIN;
+  else if (e.key === 'End') y = YMAX;
+  else handled = false;
+  if (handled) { e.preventDefault(); stopSweep(); setYear(y, -1); }
+});
+btnPlay.addEventListener('click', function () { setPlaying(!st.playing); });
+btnSweep.addEventListener('click', function () { if (st.sweeping) stopSweep(); else startSweep(); });
+speedSel.addEventListener('change', function () { var v = parseFloat(speedSel.value); st.speed = (v > 0) ? v : 1; });
+exag.addEventListener('change', function () { st.exaggerate = exag.checked; setYear(st.year, st.lock); });
+
+/* ---------- the one animation loop ---------- */
+var rafId = 0, lastTs = 0;
+function warp(tH) { /* time runs slower near transit so the crossing is watchable */
+  var f = (Math.abs(tH) - 3.2) / 2.5; if (f < 0) f = 0; else if (f > 1) f = 1;
+  return 1 + 15 * f * f * (3 - 2 * f);
+}
+function frame(ts) {
+  rafId = requestAnimationFrame(frame);
+  var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+  if (dt > 0.1) dt = 0.1; if (!(dt >= 0)) dt = 0;
+  if (st.sweeping) {
+    var ny = st.year + dt * 2 * st.speed;
+    if (ny >= YMAX) { ny = YMAX; stopSweep(); }
+    setYear(ny, -1);
+  }
+  if (st.playing && dt > 0) {
+    var dh = dt * 0.55 * st.speed * warp(st.tH);
+    var t = st.tH + dh;
+    if (t > P_H / 2) t -= P_H;
+    st.tH = t;
+    st.spin = (st.spin + TWO_PI * (dh / 24) / W.protDays) % TWO_PI;
+    dynDirty = true;
+  }
+  if (staticDirty) {
+    staticDirty = false;
+    drawChordStatic(); drawLCStatic(); drawEvid(); updateReadouts();
+    dynDirty = true;
+  }
+  if (dynDirty) {
+    dynDirty = false;
+    drawChordDyn(); drawLCDyn(); updateTimeText();
+  }
+  if (W.hook3d) W.hook3d(dt);
+}
+function startLoop() { if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(frame); } }
+function stopLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
+document.addEventListener('visibilitychange', function () { if (document.hidden) stopLoop(); else startLoop(); });
+
+setPlaying(st.playing);
+setYear(S[NS - 1].year, -1);
+if (!document.hidden) startLoop();
+})();
+</script>
+
+<script type="module">
+const W = window.W167;
+
+async function boot() {
+  if (!W || W.state.failed3d) return;
+  let ok = false;
+  try {
+    const t = document.createElement('canvas');
+    const gl = t.getContext('webgl2') || t.getContext('webgl');
+    if (gl) { ok = true; const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); }
+  } catch (e) { ok = false; }
+  if (!ok) { W.fail3d('3D view unavailable: WebGL is turned off or not supported here. The 2D panels below still work.'); return; }
+  let THREE, OrbitControls;
+  try {
+    THREE = await import('three');
+    OrbitControls = (await import('three/addons/controls/OrbitControls.js')).OrbitControls;
+  } catch (e) {
+    W.fail3d('3D view unavailable (could not load three.js from the CDN). The 2D panels below still work.');
+    return;
+  }
+  if (W.state.failed3d) return;
+  try { init(THREE, OrbitControls); }
+  catch (e) { console.warn(e); W.fail3d('3D view could not start on this device. The 2D panels below still work.'); }
+}
+
+function init(THREE, OrbitControls) {
+  const host = document.getElementById('view3d');
+  const lblHost = document.getElementById('lbls3d');
+  const aR = W.aR, k = W.k, TWO_PI = Math.PI * 2;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setClearColor(0x05070f, 1);
+  host.insertBefore(renderer.domElement, lblHost);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 2000);
+  const DEF_POS = new THREE.Vector3(7.2, 4.4, 8.6);
+  camera.position.copy(DEF_POS);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.enablePan = false; controls.minDistance = 2.5; controls.maxDistance = 40;
+  let needs = true, tele = false, lost = false;
+  controls.addEventListener('change', () => { needs = true; });
+
+  /* background stars (fixed seed) */
+  {
+    const n = 700, pos = new Float32Array(n * 3);
+    let s = 12345; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < n; i++) {
+      const u = rnd() * 2 - 1, th = rnd() * TWO_PI, r = Math.sqrt(1 - u * u), R = 800;
+      pos[i * 3] = R * r * Math.cos(th); pos[i * 3 + 1] = R * u; pos[i * 3 + 2] = R * r * Math.sin(th);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8a97b8, size: 1.6, sizeAttenuation: false })));
+  }
+
+  /* the star: oblate (exaggerated), limb darkened, spinning about its tilted axis */
+  const lam = W.lambdaDeg * Math.PI / 180;
+  const spinAxis = new THREE.Vector3(-Math.sin(lam), Math.cos(lam), 0).normalize(); /* assumed in the sky plane */
+  const tilt = new THREE.Group();
+  tilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), spinAxis);
+  scene.add(tilt);
+  const F = 0.06;
+  const starMat = new THREE.ShaderMaterial({
+    uniforms: { u1: { value: W.u1 }, u2: { value: W.u2 } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vP; varying vec3 vV;
+      void main(){
+        vP = position;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vV = mv.xyz;
+        vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float u1; uniform float u2;
+      varying vec3 vN; varying vec3 vP; varying vec3 vV;
+      void main(){
+        vec3 n = normalize(vN); vec3 v = normalize(-vV);
+        float mu = clamp(dot(n, v), 0.0, 1.0); float om = 1.0 - mu;
+        float I = 1.0 - u1*om - u2*om*om;
+        vec3 p = normalize(vP);
+        float lat = asin(clamp(p.y, -1.0, 1.0));
+        float lon = atan(p.z, p.x);
+        float grav = 0.93 + 0.12 * p.y * p.y;
+        float band = 0.035 * sin(lat * 11.0 + 0.8 * sin(lon * 2.0 + lat * 3.0));
+        float streak = 0.03 * sin(lon * 6.0 + lat * 4.0) * cos(lat);
+        float spot = smoothstep(0.975, 0.995, dot(p, normalize(vec3(0.7, 0.25, 0.66))))
+                   + smoothstep(0.980, 0.996, dot(p, normalize(vec3(-0.6, -0.3, 0.74))))
+                   + smoothstep(0.970, 0.993, dot(p, normalize(vec3(-0.2, 0.45, -0.87))));
+        float tex = 1.0 + band + streak - 0.16 * spot;
+        gl_FragColor = vec4(vec3(1.0, 0.95, 0.87) * I * grav * tex, 1.0);
+      }`
+  });
+  const star = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), starMat);
+  star.scale.set(1 + F / 2, 1 - F / 2, 1 + F / 2); /* equal-volume flattening keeps the limb near r = 1 where the planet crosses */
+  tilt.add(star);
+  {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1.75, 0), new THREE.Vector3(0, 1.75, 0)]);
+    tilt.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffa65a })));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 16), new THREE.MeshBasicMaterial({ color: 0xffa65a }));
+    cone.position.y = 1.83; tilt.add(cone);
+  }
+  /* glow */
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 20, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,220,170,0.45)'); g.addColorStop(0.45, 'rgba(255,200,150,0.12)'); g.addColorStop(1, 'rgba(255,200,150,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    spr.scale.set(3.6, 3.6, 1); scene.add(spr);
+  }
+
+  /* planet to scale, lit by the star */
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(k, 32, 20),
+    new THREE.MeshStandardMaterial({ color: 0x3d4d6b, roughness: 0.85, metalness: 0, emissive: 0x0b111e }));
+  scene.add(planet);
+  scene.add(new THREE.PointLight(0xfff1dd, 3, 0, 0));
+  scene.add(new THREE.AmbientLight(0x404a60, 0.6));
+
+  /* orbit ring + orbit axis */
+  const NR = 256, ringPos = new Float32Array(NR * 3);
+  const ringGeo = new THREE.BufferGeometry(); ringGeo.setAttribute('position', new THREE.BufferAttribute(ringPos, 3));
+  const ring = new THREE.LineLoop(ringGeo, new THREE.LineBasicMaterial({ color: 0x7fb0ff, transparent: true, opacity: 0.8 }));
+  ring.frustumCulled = false; scene.add(ring);
+  const orbAxis = new THREE.Group(); scene.add(orbAxis);
+  {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(0, 2.2, 0)]);
+    orbAxis.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x7fb0ff })));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 16), new THREE.MeshBasicMaterial({ color: 0x7fb0ff }));
+    cone.position.y = 2.28; orbAxis.add(cone);
+  }
+  const Y_UP = new THREE.Vector3(0, 1, 0), Lvec = new THREE.Vector3(), orbLabelPos = new THREE.Vector3();
+  let sini = 1;
+  function updateOrbit(bD) {
+    const cosi = bD / aR; sini = Math.sqrt(Math.max(0, 1 - cosi * cosi));
+    for (let j = 0; j < NR; j++) {
+      const ph = TWO_PI * j / NR, c = Math.cos(ph);
+      ringPos[j * 3] = aR * Math.sin(ph); ringPos[j * 3 + 1] = bD * c; ringPos[j * 3 + 2] = aR * sini * c;
+    }
+    ringGeo.attributes.position.needsUpdate = true;
+    Lvec.set(0, sini, -cosi); /* orbital angular momentum direction */
+    orbAxis.quaternion.setFromUnitVectors(Y_UP, Lvec);
+    orbLabelPos.copy(Lvec).multiplyScalar(2.55);
+  }
+
+  /* "to Earth" arrow: the observer is along +z */
+  /* it starts at the star's surface and points toward Earth; hidden when seen head-on (the view from Earth) */
+  const arrowOrigin = new THREE.Vector3(0, 0, 1.12);
+  const earthArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), arrowOrigin, 3.0, 0x9be7b4, 0.3, 0.15);
+  scene.add(earthArrow);
+
+  /* labels */
+  const labels = [];
+  function addLabel(text, pos, color) {
+    const el = document.createElement('div'); el.className = 'lbl'; el.textContent = text;
+    if (color) el.style.color = color;
+    lblHost.appendChild(el); labels.push({ el, pos });
+  }
+  addLabel('to Earth', new THREE.Vector3(arrowOrigin.x, arrowOrigin.y, arrowOrigin.z + 3.15), '#b6f0c8');
+  labels[labels.length - 1].headOn = true;
+  addLabel("star's spin axis", new THREE.Vector3(0, 2.05, 0).applyQuaternion(tilt.quaternion), '#ffc89a');
+  addLabel('orbit axis', orbLabelPos, '#a9c9ff');
+  addLabel('WASP-167 b', planet.position, null);
+  const tmp = new THREE.Vector3();
+  let vw = 1, vh = 1;
+  function placeLabels() {
+    /* is the camera looking almost straight down the line of sight from Earth? */
+    const headOn = camera.position.z / camera.position.length() > 0.965;
+    earthArrow.visible = !headOn;
+    for (let i = 0; i < labels.length; i++) {
+      const L = labels[i];
+      tmp.copy(L.pos).project(camera);
+      if (L.headOn && headOn) { L.el.style.display = 'none'; continue; }
+      if (tmp.z > 1 || tmp.z < -1 || Math.abs(tmp.x) > 1.05 || Math.abs(tmp.y) > 1.05) { L.el.style.display = 'none'; continue; }
+      L.el.style.display = '';
+      L.el.style.transform = 'translate(' + Math.round((tmp.x * 0.5 + 0.5) * vw + 6) + 'px,' + Math.round((-tmp.y * 0.5 + 0.5) * vh - 10) + 'px)';
+    }
+  }
+
+  /* camera modes */
+  const TELE_DIST = 300;
+  function setTeleFov() {
+    const halfH = Math.max(2.3, 1.9 / Math.max(0.1, camera.aspect));
+    camera.fov = 2 * Math.atan(halfH / TELE_DIST) * 180 / Math.PI;
+  }
+  function earthView() {
+    /* near-orthographic telephoto from far along +z so the sky-plane chord is not distorted by perspective */
+    tele = true;
+    camera.position.set(0, 0, TELE_DIST); camera.up.set(0, 1, 0);
+    controls.target.set(0, 0, 0);
+    camera.near = 10; camera.far = 3000; setTeleFov(); camera.updateProjectionMatrix();
+    controls.minDistance = 150; controls.maxDistance = 900;
+    controls.update(); needs = true;
+  }
+  function resetView() {
+    tele = false;
+    camera.position.copy(DEF_POS); camera.up.set(0, 1, 0); controls.target.set(0, 0, 0);
+    camera.fov = 40; camera.near = 0.1; camera.far = 2000; camera.updateProjectionMatrix();
+    controls.minDistance = 2.5; controls.maxDistance = 40;
+    controls.update(); needs = true;
+  }
+  document.getElementById('btnEarth').addEventListener('click', earthView);
+  document.getElementById('btnReset').addEventListener('click', resetView);
+
+  function resize() {
+    const r = host.getBoundingClientRect();
+    vw = Math.max(1, Math.round(r.width)); vh = Math.max(1, Math.round(r.height));
+    renderer.setSize(vw, vh);
+    camera.aspect = vw / vh;
+    if (tele) setTeleFov();
+    camera.updateProjectionMatrix();
+    needs = true;
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(host); else window.addEventListener('resize', resize);
+  resize();
+
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); lost = true;
+    W.fail3d('3D view stopped (the graphics context was lost). The 2D panels below still work.');
+  });
+
+  let lastVer = -1, lastT = NaN, lastSpin = NaN;
+  W.hook3d = function () {
+    if (lost) return;
+    const st = W.state;
+    if (st.version !== lastVer) { lastVer = st.version; updateOrbit(st.bDisp); lastT = NaN; needs = true; }
+    if (st.tH !== lastT) {
+      lastT = st.tH;
+      const ph = TWO_PI * st.tH / W.P_H, c = Math.cos(ph);
+      planet.position.set(aR * Math.sin(ph), st.bDisp * c, aR * sini * c);
+      needs = true;
+    }
+    if (st.spin !== lastSpin) { lastSpin = st.spin; star.rotation.y = st.spin; needs = true; }
+    controls.update();
+    if (needs) { needs = false; renderer.render(scene, camera); placeLabels(); }
+  };
+  W.ready3d();
+}
+
+boot();
+</script>
+</body>
+</html>
