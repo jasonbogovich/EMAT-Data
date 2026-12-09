@@ -1,0 +1,16 @@
+source,sector,year,exposure_min,duration_ratio,duration_ratio_err,n_transits
+QLP (independent extraction),10,2019.27133,30.0,0.9676,0.00577,7
+QLP (independent extraction),37,2021.29028,10.0,0.99604,0.00523,10
+QLP (independent extraction),64,2023.29656,3.33333,1.00119,0.00363,11
+QLP (independent extraction),101,2026.19766,3.33333,1.01355,0.00419,9
+QLP (independent extraction),102,2026.26766,3.33333,1.02579,0.00438,8
+NASA 2-minute,10,2019.27167,2.0,0.97574,0.00486,10
+NASA binned to 30 minutes,10,2019.27167,30.0,0.97291,0.006,10
+NASA 2-minute,37,2021.29017,2.0,0.99306,0.00369,10
+NASA binned to 30 minutes,37,2021.29017,30.0,0.99093,0.00459,10
+NASA 2-minute,64,2023.29658,2.0,1.00732,0.00391,12
+NASA binned to 30 minutes,64,2023.29658,30.0,1.00375,0.00552,11
+NASA 2-minute,101,2026.19765,2.0,1.01307,0.00471,11
+NASA binned to 30 minutes,101,2026.19765,30.0,1.01254,0.0054,11
+NASA 2-minute,102,2026.26896,2.0,1.0165,0.00638,10
+NASA binned to 30 minutes,102,2026.26896,30.0,1.01255,0.00675,10
